@@ -100,22 +100,6 @@ export function blobToBase64(b: Blob): Promise<string> {
   })
 }
 
-// Play a few seconds of her own recording, starting a little before the moment Demixi pointed to.
-let current: HTMLAudioElement | null = null
-export function playClip(audio: Blob, fromSec = 0, seconds = 4) {
-  current?.pause()
-  const url = URL.createObjectURL(audio)
-  const el = new Audio(url)
-  current = el
-  el.currentTime = Math.max(0, fromSec - 1)
-  el.play().catch(() => {})
-  const stopAt = Math.max(0, fromSec - 1) + seconds
-  el.ontimeupdate = () => {
-    if (el.currentTime >= stopAt) el.pause()
-  }
-  el.onpause = () => URL.revokeObjectURL(url)
-}
-
 export function formatTime(sec: number) {
   const s = Math.max(0, Math.round(sec))
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`

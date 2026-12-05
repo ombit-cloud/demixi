@@ -87,3 +87,33 @@ export const BookmarkIcon = () => (
     <path d="M6 3h12v18l-6-4-6 4z" />
   </svg>
 )
+
+export const StopIcon = ({ size = 14 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+    <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" />
+  </svg>
+)
+
+/** A play button that knows when its own sound is loading or playing, and stops it on a second tap. */
+export function SoundButton({
+  active,
+  loading,
+  onClick,
+  label,
+  className = 'btn-pill btn-soft',
+  showIcon = true,
+}: {
+  active: boolean
+  loading: boolean
+  onClick: () => void
+  label: string
+  className?: string
+  showIcon?: boolean
+}) {
+  return (
+    <button className={className + (active ? ' is-playing' : '')} onClick={onClick} aria-pressed={active}>
+      {loading ? <span className="mini-spinner" aria-hidden="true" /> : active ? <StopIcon /> : showIcon ? <PlayIcon size={14} /> : null}
+      {loading ? 'Loading…' : active ? 'Stop' : label}
+    </button>
+  )
+}

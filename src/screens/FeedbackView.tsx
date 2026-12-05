@@ -1,34 +1,32 @@
 import { useEffect, useState } from 'react'
-import { CheckIcon, MicIcon, PauseIcon, PlayIcon, Spinner, TopBar } from '../components'
-import { formatTime, playClip } from '../lib/audio'
+import { CheckIcon, MicIcon, PauseIcon, PlayIcon, SoundButton, Spinner, TopBar } from '../components'
+import { formatTime } from '../lib/audio'
 import { addTrustedWord, getRehearsal, getSpeech, listRehearsals, saveRehearsal } from '../lib/db'
-import { speak, stopSpeaking } from '../lib/voice'
-import type { Fix, Rehearsal, Speech } from '../types'
 import { getFeedback } from '../lib/feedback'
+import { isActive, playRecording, say, stopAll, toggle, usePlayer } from '../lib/player'
+import type { Fix, Rehearsal, Speech } from '../types'
 
 export default function FeedbackView({ id }: { id: string }) {
   const [r, setR] = useState<Rehearsal | null | undefined>(undefined)
   const [speech, setSpeech] = useState<Speech | null>(null)
   const [number, setNumber] = useState(0)
-  const [speaking, setSpeaking] = useState(false)
   const [retrying, setRetrying] = useState('')
+  const player = usePlayer()
 
   useEffect(() => {
     getRehearsal(id).then(async (x) => {
       setR(x ?? null)
       if (!x) return
-      const s = await getSpeech(x.speechId)
-      setSpeech(s ?? null)
+      setSpeech((await getSpeech(x.speechId)) ?? null)
       const all = await listRehearsals(x.speechId)
       setNumber(all.findIndex((y) => y.id === x.id) + 1)
-      // Speak straight away after a new rehearsal.
+      // Demixi talks straight away after a new rehearsal.
       if (x.feedback?.spoken && sessionStorage.getItem('demixi-autoplay') === x.id) {
         sessionStorage.removeItem('demixi-autoplay')
-        setSpeaking(true)
-        speak(x.feedback.spoken, { onEnd: () => setSpeaking(false) })
+        say('summary', x.feedback.spoken)
       }
     })
-    return () => stopSpeaking()
+    return () => stopAll()
   }, [id])
 
   if (r === undefined) return <Spinner>Opening feedback…</Spinner>
@@ -44,20 +42,11 @@ export default function FeedbackView({ id }: { id: string }) {
   const fb = r.feedback
   const retry = async () => {
     if (!speech) return
+    stopAll()
     setRetrying('Demixi is listening back…')
     const updated = await getFeedback(r, speech, setRetrying)
     setRetrying('')
     setR({ ...updated })
-  }
-  const toggleSpeak = () => {
-    if (!fb) return
-    if (speaking) {
-      stopSpeaking()
-      setSpeaking(false)
-    } else {
-      setSpeaking(true)
-      speak(fb.spoken, { onEnd: () => setSpeaking(false) })
-    }
   }
   const dispute = async (f: Fix) => {
     const next = { ...r, disputed: [...r.disputed, f.title] }
@@ -66,8 +55,29 @@ export default function FeedbackView({ id }: { id: string }) {
     setR(next)
   }
 
+  // One button per sound. Every button stops whatever else is playing first.
+  const sb = (key: string, label: string, start: () => void, className?: string) => (
+    <SoundButton
+      key={key}
+      label={label}
+      className={className}
+      active={player.id === key && player.status === 'playing'}
+      loading={player.id === key && player.status === 'loading'}
+      onClick={() => toggle(key, start)}
+    />
+  )
+  const yours = (key: string, t?: number) =>
+    t !== undefined && sb(key + ':yours', 'Hear yours', () => playRecording(key + ':yours', r.audio, t, 4), 'btn-pill btn-line')
+  const correct = (key: string, word?: string) =>
+    word && [
+      sb(key + ':correct', 'Hear correct', () => say(key + ':correct', word)),
+      sb(key + ':slow', 'Slowly', () => say(key + ':slow', word, { slow: true })),
+    ]
+
   const open = fb?.fixes.filter((f) => !r.disputed.includes(f.title)) ?? []
   const disputed = fb?.fixes.filter((f) => r.disputed.includes(f.title)) ?? []
+  const summaryLoading = player.id === 'summary' && player.status === 'loading'
+  const summaryActive = isActive(player, 'summary')
 
   return (
     <main className="screen">
@@ -81,9 +91,7 @@ export default function FeedbackView({ id }: { id: string }) {
           <button className="btn btn-primary" onClick={retry}>
             Try again
           </button>
-          <button className="btn btn-outline" onClick={() => playClip(r.audio, 0, r.durationSec + 1)}>
-            <PlayIcon /> Play my recording
-          </button>
+          {sb('whole', 'Play my recording', () => playRecording('whole', r.audio), 'btn btn-outline')}
         </section>
       )}
 
@@ -91,10 +99,14 @@ export default function FeedbackView({ id }: { id: string }) {
         <>
           <section className="card card-indigo">
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <button className="play-big" onClick={toggleSpeak} aria-label={speaking ? 'Stop Demixi' : 'Play Demixi'}>
-                {speaking ? <PauseIcon /> : <PlayIcon size={20} />}
+              <button
+                className="play-big"
+                onClick={() => toggle('summary', () => say('summary', fb.spoken))}
+                aria-label={summaryActive ? 'Stop Demixi' : 'Play Demixi'}
+              >
+                {summaryLoading ? <span className="mini-spinner" aria-hidden="true" /> : summaryActive ? <PauseIcon /> : <PlayIcon size={20} />}
               </button>
-              <span className="card-title">Demixi talks you through it</span>
+              <span className="card-title">{summaryLoading ? 'Demixi is getting ready…' : 'Demixi talks you through it'}</span>
             </div>
             <p className="card-text">“{fb.spoken}”</p>
           </section>
@@ -125,21 +137,8 @@ export default function FeedbackView({ id }: { id: string }) {
               )}
               <p className="card-text body">{f.explanation}</p>
               <div className="actions">
-                {f.timeSec !== undefined && (
-                  <button className="btn-pill btn-line" onClick={() => playClip(r.audio, f.timeSec)}>
-                    <PlayIcon size={14} /> Hear yours
-                  </button>
-                )}
-                {f.word && (
-                  <button className="btn-pill btn-soft" onClick={() => speak(f.word!, { rate: 0.8 })}>
-                    <PlayIcon size={14} /> Hear correct
-                  </button>
-                )}
-                {f.word && (
-                  <button className="btn-pill btn-soft" onClick={() => speak(f.word!, { rate: 0.5 })}>
-                    Slowly
-                  </button>
-                )}
+                {yours('fix' + i, f.timeSec)}
+                {correct('fix' + i, f.word)}
               </div>
               <button className="text-btn" onClick={() => dispute(f)}>
                 {f.kind === 'pronunciation' ? 'I said it right' : 'I disagree'}
@@ -156,19 +155,13 @@ export default function FeedbackView({ id }: { id: string }) {
           {fb.notSure.length > 0 && (
             <>
               <h2>Not sure</h2>
-              {fb.notSure.map((n) => (
+              {fb.notSure.map((n, i) => (
                 <section key={n.word} className="card dashed">
                   <span className="card-title">“{n.word}”</span>
                   <p className="card-text body">{n.note}</p>
                   <div className="actions">
-                    {n.timeSec !== undefined && (
-                      <button className="btn-pill btn-line" onClick={() => playClip(r.audio, n.timeSec)}>
-                        <PlayIcon size={14} /> Hear yours
-                      </button>
-                    )}
-                    <button className="btn-pill btn-soft" onClick={() => speak(n.word, { rate: 0.8 })}>
-                      <PlayIcon size={14} /> Hear correct
-                    </button>
+                    {yours('ns' + i, n.timeSec)}
+                    {correct('ns' + i, n.word)}
                   </div>
                 </section>
               ))}
@@ -188,12 +181,10 @@ export default function FeedbackView({ id }: { id: string }) {
             </>
           )}
 
-          <a className="btn btn-primary" href={`#/rehearse/${r.speechId}`}>
+          <a className="btn btn-primary" href={`#/rehearse/${r.speechId}`} onClick={stopAll}>
             <MicIcon /> Rehearse again
           </a>
-          <button className="btn btn-outline" onClick={() => playClip(r.audio, 0, r.durationSec + 1)}>
-            <PlayIcon /> Play my whole recording
-          </button>
+          {sb('whole', 'Play my whole recording', () => playRecording('whole', r.audio), 'btn btn-outline')}
         </>
       )}
     </main>

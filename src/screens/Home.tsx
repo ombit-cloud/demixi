@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { DemixiMark, MicIcon, PlayIcon, PlusIcon } from '../components'
+import { DemixiMark, MicIcon, PlusIcon, SoundButton } from '../components'
 import { listRehearsals, listSpeeches } from '../lib/db'
-import { speak } from '../lib/voice'
+import { isActive, say, stopAll, toggle, usePlayer } from '../lib/player'
 import { daysUntil, niceDate, today } from '../lib/dates'
 import type { Rehearsal, Speech } from '../types'
 
@@ -25,6 +25,9 @@ export default function Home({
 }) {
   const [next, setNext] = useState<Speech | null | undefined>(undefined)
   const [rehearsals, setRehearsals] = useState<Rehearsal[]>([])
+  const player = usePlayer()
+
+  useEffect(() => () => stopAll(), [])
 
   useEffect(() => {
     listSpeeches().then(async (all) => {
@@ -52,9 +55,13 @@ export default function Home({
 
       <section className="card card-indigo" aria-label="Message from Demixi">
         <p className="card-text">{message}</p>
-        <button className="btn-pill btn-white" onClick={() => speak(message)}>
-          <PlayIcon /> Hear Demixi
-        </button>
+        <SoundButton
+          className="btn-pill btn-white"
+          label="Hear Demixi"
+          active={isActive(player, 'home') && player.status === 'playing'}
+          loading={player.id === 'home' && player.status === 'loading'}
+          onClick={() => toggle('home', () => say('home', message))}
+        />
       </section>
 
       {canInstall && (
