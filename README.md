@@ -8,8 +8,8 @@ It's an installable web app (PWA): it opens from her Android home screen like an
 
 ## Build stages
 
-1. **Foundation** (this version, 0.1): the app shell, installable on Android, plus a server check.
-2. **Core loop:** paste a speech, rehearse it, get Demixi's spoken feedback.
+1. **Foundation** (0.1): the app shell, installable on Android, plus a server check.
+2. **Core loop** (this version, 0.2): paste a speech, rehearse it, get Demixi's spoken feedback.
 3. **Preparation:** "make it sound like you" and the performance script.
 4. **My Words** and the **daily five minutes**.
 5. **After-event check-in** and polish.
@@ -20,18 +20,17 @@ It's an installable web app (PWA): it opens from her Android home screen like an
 | --- | --- |
 | App (React + Vite) | This repository |
 | Hosting and private server functions (`/api`) | Vercel, free plan |
-| Pronunciation checking and Demixi's voice | Azure Speech, free tier (from stage 2) |
-| Feedback and speech rewriting | Gemini API, free tier (from stage 2) |
+| Listening, pronunciation checking, feedback | Gemini API, free tier (`api/feedback.js`) |
+| Demixi's voice | The phone's built-in text-to-speech (Indian English where available) |
 | Speeches, recordings, My Words | Stored on the phone itself |
 
 ## Secret keys
 
-Keys are **never** put in this repository. From stage 2 they're added in Vercel, under
+Keys are **never** put in this repository. They're added in Vercel, under
 Project → Settings → Environment Variables:
 
-- `AZURE_SPEECH_KEY`
-- `AZURE_SPEECH_REGION`
-- `GEMINI_API_KEY`
+- `GEMINI_API_KEY` (required)
+- `GEMINI_MODEL` (optional; defaults to `gemini-3.5-flash`, falling back to `gemini-2.5-flash`)
 
 ## Running it on a computer (optional)
 

@@ -1,0 +1,28 @@
+import type { Rehearsal, Speech } from '../types'
+import { requestFeedback } from './api'
+import { getTrustedWords, listRehearsals, saveRehearsal } from './db'
+
+// Ask Gemini for feedback on a saved rehearsal. Used after recording, and again from "Try again".
+export async function getFeedback(r: Rehearsal, speech: Speech, onMsg: (m: string) => void = () => {}) {
+  const previous = (await listRehearsals(speech.id)).filter((x) => x.id !== r.id && x.feedback).pop()
+  const previousIssues = previous?.feedback?.fixes.map((f) => (f.word ? `${f.title} (${f.word})` : f.title)) ?? []
+  onMsg('Demixi is listening back…')
+  try {
+    const feedback = await requestFeedback({
+      audio: r.audio,
+      durationSec: r.durationSec,
+      script: speech.text,
+      title: speech.title,
+      audience: speech.audience,
+      previousIssues,
+      trustedWords: await getTrustedWords(),
+    })
+    r.feedback = feedback
+    r.error = undefined
+  } catch (e) {
+    r.error = e instanceof Error ? e.message : 'Something went wrong.'
+  }
+  await saveRehearsal(r)
+  return r
+}
+
