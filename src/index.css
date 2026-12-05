@@ -205,3 +205,36 @@ button:active:not(:disabled), .btn:active, .card-link:active, .row-link:active {
   .page, .stagger > *, .dot.live, .stage-start, .is-playing { animation: none !important; }
   button:active, .btn:active { transform: none; }
 }
+
+/* ---------- Stage 3: preparing and the performance script ---------- */
+.tag { align-self: flex-start; font-size: 12px; font-weight: 700; letter-spacing: 0.6px; padding: 4px 9px; border-radius: 10px; background: var(--marigold-soft); color: var(--marigold-ink); }
+.original { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.suggest { margin: 0; font-size: 15px; line-height: 1.5; font-weight: 600; background: var(--indigo-soft); border-radius: 12px; padding: 10px 12px; }
+.said-inline { color: var(--indigo); }
+.btn-half { flex: 1; min-height: 46px; font-size: 15px; padding: 0 10px; }
+.text-link { font-size: 14px; font-weight: 600; color: var(--indigo); text-decoration: none; min-height: 44px; display: flex; align-items: center; }
+
+.key { display: flex; flex-wrap: wrap; gap: 6px; }
+.key > span { font-size: 13px; padding: 5px 10px; border-radius: 12px; background: #fff; border: 1px solid var(--line); }
+.key > .mk-slow-chip { background: var(--marigold-soft); border-color: transparent; }
+
+.marked p { margin: 0 0 14px; font-size: 18px; line-height: 1.85; }
+.marked p:last-child { margin: 0; }
+.mk-stress { font-weight: 800; color: var(--indigo); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.mk-pause, .mk-stop { font-weight: 800; color: #a8481a; white-space: pre; }
+.mk-arrow { font-weight: 700; color: var(--indigo); padding: 0 2px; }
+.mk-slow { background: var(--marigold-soft); border-radius: 4px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.mk-watch { font-weight: 700; text-decoration: underline dotted #a8481a; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.script-card .marked p { font-size: 18px; }
+
+/* On the dark rehearsal screen */
+.stage-script .marked p { font-size: 20px; line-height: 1.75; color: #fff; }
+.stage-script .mk-stress { color: #fff; }
+.stage-script .mk-pause, .stage-script .mk-stop { color: var(--marigold); }
+.stage-script .mk-arrow { color: #f2c46d; }
+.stage-script .mk-slow { background: #3b3466; }
+.stage-script .mk-watch { text-decoration-color: var(--marigold); }
+
+/* Keep sliding screens from widening the page on phones */
+html, body { overflow-x: hidden; }
+.app { overflow-x: clip; }

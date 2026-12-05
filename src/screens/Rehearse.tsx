@@ -4,6 +4,7 @@ import { formatTime, startRecording, toMp3, type Recorder } from '../lib/audio'
 import { getSpeech, listRehearsals, newId, saveRehearsal } from '../lib/db'
 import { getFeedback } from '../lib/feedback'
 import { haptic } from '../lib/haptics'
+import MarkedScript from '../MarkedScript'
 import type { Rehearsal, Speech } from '../types'
 
 const MAX_SECONDS = 12 * 60 // keeps each upload under the server's size limit
@@ -126,9 +127,11 @@ export default function Rehearse({ id }: { id: string }) {
       </div>
 
       <div className="stage-script" aria-label="Your speech">
-        {speech.text.split(/\n+/).map((p, i) => (
-          <p key={i}>{p}</p>
-        ))}
+        {speech.script ? (
+          <MarkedScript script={speech.script} watchWords={speech.watchWords} />
+        ) : (
+          speech.text.split(/\n+/).map((p, i) => <p key={i}>{p}</p>)
+        )}
       </div>
 
       <div className="bars" aria-hidden="true">

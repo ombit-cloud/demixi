@@ -9,8 +9,8 @@ It's an installable web app (PWA): it opens from her Android home screen like an
 ## Build stages
 
 1. **Foundation** (0.1): the app shell, installable on Android, plus a server check.
-2. **Core loop** (this version, 0.2): paste a speech, rehearse it, get Demixi's spoken feedback.
-3. **Preparation:** "make it sound like you" and the performance script.
+2. **Core loop** (0.2): paste a speech, rehearse it, get Demixi's spoken feedback.
+3. **Preparation** (this version, 0.3): "make it sound like you" and the performance script; feedback listens twice and only counts mistakes both listens agree on.
 4. **My Words** and the **daily five minutes**.
 5. **After-event check-in** and polish.
 

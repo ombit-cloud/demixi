@@ -22,7 +22,7 @@ export default function NewSpeech() {
     }
     const id = newId()
     await saveSpeech({ id, title: title.trim(), audience: audience.trim(), date, minutes, text: text.trim(), createdAt: Date.now() })
-    window.location.hash = `#/speech/${id}`
+    window.location.hash = `#/prepare/${id}`
   }
 
   return (
@@ -71,7 +71,7 @@ export default function NewSpeech() {
         </p>
       )}
       <button className="btn btn-primary" onClick={save}>
-        Save speech
+        Save and prepare
       </button>
     </main>
   )

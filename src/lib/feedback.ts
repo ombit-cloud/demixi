@@ -13,6 +13,7 @@ export async function getFeedback(r: Rehearsal, speech: Speech, onMsg: (m: strin
       audio: r.audio,
       durationSec: r.durationSec,
       script: speech.text,
+      performanceScript: speech.script,
       title: speech.title,
       audience: speech.audience,
       previousIssues,

@@ -4,11 +4,13 @@ import FeedbackView from './screens/FeedbackView'
 import { haptic } from './lib/haptics'
 import Home, { type ServerState } from './screens/Home'
 import NewSpeech from './screens/NewSpeech'
+import Prepare from './screens/Prepare'
 import Rehearse from './screens/Rehearse'
+import ScriptView from './screens/ScriptView'
 import SpeechDetail from './screens/SpeechDetail'
 import Speeches from './screens/Speeches'
 
-const APP_VERSION = '0.2.2'
+const APP_VERSION = '0.3'
 
 // Android Chrome fires this event when Demixi can be installed.
 type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }
@@ -19,17 +21,19 @@ type Route =
   | { name: 'words' }
   | { name: 'new' }
   | { name: 'speech'; id: string }
+  | { name: 'prepare'; id: string }
+  | { name: 'script'; id: string }
   | { name: 'rehearse'; id: string }
   | { name: 'feedback'; id: string }
 
 // How "deep" each screen is, so moving deeper slides in from the right and going back slides from the left.
-const DEPTH: Record<Route['name'], number> = { home: 0, speeches: 0, words: 0, new: 1, speech: 1, rehearse: 2, feedback: 3 }
+const DEPTH: Record<Route['name'], number> = { home: 0, speeches: 0, words: 0, new: 1, speech: 1, prepare: 2, script: 2, rehearse: 3, feedback: 4 }
 const routeKey = (r: Route) => r.name + ('id' in r ? '/' + r.id : '')
 
 function parseRoute(): Route {
   const [name, id] = window.location.hash.replace(/^#\/?/, '').split('/')
   if (name === 'speeches' || name === 'words' || name === 'new') return { name }
-  if ((name === 'speech' || name === 'rehearse' || name === 'feedback') && id) return { name, id }
+  if ((name === 'speech' || name === 'prepare' || name === 'script' || name === 'rehearse' || name === 'feedback') && id) return { name, id }
   return { name: 'home' }
 }
 
@@ -110,6 +114,8 @@ export default function App() {
       )}
       {route.name === 'new' && <NewSpeech />}
       {route.name === 'speech' && <SpeechDetail key={route.id} id={route.id} />}
+      {route.name === 'prepare' && <Prepare key={route.id} id={route.id} />}
+      {route.name === 'script' && <ScriptView key={route.id} id={route.id} />}
       {route.name === 'rehearse' && <Rehearse key={route.id} id={route.id} />}
       {route.name === 'feedback' && <FeedbackView key={route.id} id={route.id} />}
       </div>
