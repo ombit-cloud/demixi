@@ -4,8 +4,24 @@ export type Speech = {
   audience: string
   date: string // yyyy-mm-dd, may be empty
   minutes: number
-  text: string
+  text: string // the final speech she rehearses
   createdAt: number
+  originalText?: string // what she pasted, before any suggestions
+  script?: string // performance script with marks: / // *stress* ^up ^down [slow]...[/slow]
+  watchWords?: string[] // words she chose to practise (feeds My Words in stage 4)
+  prepared?: 'done' | 'skipped'
+}
+
+export type SuggestionKind = 'easier' | 'breath' | 'word'
+
+export type Suggestion = {
+  id: string
+  kind: SuggestionKind
+  original: string // exact text from the speech
+  replacement: string // what to say instead (for 'word', the simpler alternative)
+  why: string
+  word?: string // for 'word': the tricky word
+  pronounce?: string // for 'word': e.g. ih-PIT-uh-mee
 }
 
 export type Confidence = 'high' | 'medium' | 'low'

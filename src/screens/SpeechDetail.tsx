@@ -4,6 +4,7 @@ import { formatTime } from '../lib/audio'
 import { deleteSpeech, getSpeech, listRehearsals } from '../lib/db'
 import type { Rehearsal, Speech } from '../types'
 import { niceDate } from '../lib/dates'
+import MarkedScript from '../MarkedScript'
 
 export default function SpeechDetail({ id }: { id: string }) {
   const [speech, setSpeech] = useState<Speech | null | undefined>(undefined)
@@ -54,13 +55,36 @@ export default function SpeechDetail({ id }: { id: string }) {
         </section>
       )}
 
+      {!speech.script && (
+        <section className="card card-marigold">
+          <span className="card-title">Prepare this speech</span>
+          <p className="small">Demixi checks it reads well aloud, then marks your pauses and stressed words.</p>
+          <a className="btn btn-primary" href={`#/prepare/${speech.id}`}>
+            Prepare it
+          </a>
+        </section>
+      )}
+
       <section className="card">
-        <span className="card-title">Your speech</span>
-        <div className="script">
-          {speech.text.split(/\n+/).map((p, i) => (
-            <p key={i}>{p}</p>
-          ))}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <span className="card-title">{speech.script ? 'Your performance script' : 'Your speech'}</span>
+          {speech.script && (
+            <a className="text-link" href={`#/script/${speech.id}`}>
+              Key and audio
+            </a>
+          )}
         </div>
+        {speech.script ? (
+          <div className="script-card">
+            <MarkedScript script={speech.script} watchWords={speech.watchWords} />
+          </div>
+        ) : (
+          <div className="script">
+            {speech.text.split(/\n+/).map((p, i) => (
+              <p key={i}>{p}</p>
+            ))}
+          </div>
+        )}
       </section>
 
       {confirmDelete ? (

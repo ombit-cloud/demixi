@@ -1,13 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { BookmarkIcon, DemixiMark, DocIcon, HomeIcon } from './components'
 import FeedbackView from './screens/FeedbackView'
+import { haptic } from './lib/haptics'
 import Home, { type ServerState } from './screens/Home'
 import NewSpeech from './screens/NewSpeech'
+import Prepare from './screens/Prepare'
 import Rehearse from './screens/Rehearse'
+import ScriptView from './screens/ScriptView'
 import SpeechDetail from './screens/SpeechDetail'
 import Speeches from './screens/Speeches'
 
-const APP_VERSION = '0.2.1'
+const APP_VERSION = '0.3'
 
 // Android Chrome fires this event when Demixi can be installed.
 type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }
@@ -18,13 +21,19 @@ type Route =
   | { name: 'words' }
   | { name: 'new' }
   | { name: 'speech'; id: string }
+  | { name: 'prepare'; id: string }
+  | { name: 'script'; id: string }
   | { name: 'rehearse'; id: string }
   | { name: 'feedback'; id: string }
+
+// How "deep" each screen is, so moving deeper slides in from the right and going back slides from the left.
+const DEPTH: Record<Route['name'], number> = { home: 0, speeches: 0, words: 0, new: 1, speech: 1, prepare: 2, script: 2, rehearse: 3, feedback: 4 }
+const routeKey = (r: Route) => r.name + ('id' in r ? '/' + r.id : '')
 
 function parseRoute(): Route {
   const [name, id] = window.location.hash.replace(/^#\/?/, '').split('/')
   if (name === 'speeches' || name === 'words' || name === 'new') return { name }
-  if ((name === 'speech' || name === 'rehearse' || name === 'feedback') && id) return { name, id }
+  if ((name === 'speech' || name === 'prepare' || name === 'script' || name === 'rehearse' || name === 'feedback') && id) return { name, id }
   return { name: 'home' }
 }
 
@@ -32,10 +41,27 @@ export default function App() {
   const [route, setRoute] = useState<Route>(parseRoute())
   const [server, setServer] = useState<ServerState>('checking')
   const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null)
+  const [dir, setDir] = useState<'fwd' | 'back' | 'same'>('same')
+  const prev = useRef<Route>(route)
+
+  // A barely-there vibration on every button press.
+  useEffect(() => {
+    const onTap = (e: Event) => {
+      const t = e.target as HTMLElement | null
+      if (t?.closest('button, a[href], [role="tab"]')) haptic.tap()
+    }
+    document.addEventListener('click', onTap, true)
+    return () => document.removeEventListener('click', onTap, true)
+  }, [])
 
   useEffect(() => {
     const onHash = () => {
-      setRoute(parseRoute())
+      const next = parseRoute()
+      const a = DEPTH[prev.current.name]
+      const b = DEPTH[next.name]
+      setDir(b > a ? 'fwd' : b < a ? 'back' : 'same')
+      prev.current = next
+      setRoute(next)
       window.scrollTo(0, 0)
     }
     window.addEventListener('hashchange', onHash)
@@ -74,6 +100,7 @@ export default function App() {
 
   return (
     <div className={'app' + (route.name === 'rehearse' ? ' app-dark' : '')}>
+      <div key={routeKey(route)} className={'page ' + dir}>
       {route.name === 'home' && <Home server={server} canInstall={!!installEvent} onInstall={install} version={APP_VERSION} />}
       {route.name === 'speeches' && <Speeches />}
       {route.name === 'words' && (
@@ -87,8 +114,11 @@ export default function App() {
       )}
       {route.name === 'new' && <NewSpeech />}
       {route.name === 'speech' && <SpeechDetail key={route.id} id={route.id} />}
+      {route.name === 'prepare' && <Prepare key={route.id} id={route.id} />}
+      {route.name === 'script' && <ScriptView key={route.id} id={route.id} />}
       {route.name === 'rehearse' && <Rehearse key={route.id} id={route.id} />}
       {route.name === 'feedback' && <FeedbackView key={route.id} id={route.id} />}
+      </div>
       {showNav && <Nav current={route.name} />}
     </div>
   )

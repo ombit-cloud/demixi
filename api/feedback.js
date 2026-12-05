@@ -1,29 +1,30 @@
-// Demixi's feedback: sends one rehearsal recording plus the speech script to Gemini,
-// and returns structured, honest feedback. The Gemini key stays here on the server.
+// Demixi's feedback on one rehearsal.
+// Accuracy: Gemini listens TWICE, independently, and first writes down exactly what it heard.
+// A pronunciation mistake only counts as "Fix this" when both listens agree; otherwise it's "Not sure".
+import { askJson, clip, list, readBody, sendError } from './_gemini.js'
 
-const MODELS = [process.env.GEMINI_MODEL, 'gemini-3.5-flash', 'gemini-2.5-flash'].filter(Boolean)
+const SYSTEM = `You are Demixi, a personal speech coach for one person: an experienced English teacher in India rehearsing a speech she will give on stage. Her first language is English.
 
-const SYSTEM = `You are Demixi, a personal speech coach for one person: an experienced English teacher in India who is rehearsing a speech she will give on stage. Her first language is English.
+Personality: a friendly mentor. Warm in tone, honest and direct in content. No flattery.
 
-Your personality: a friendly mentor. Warm in tone, but honest and direct in content. No flattery, no sugar-coating, no filler praise.
+How to work:
+1. FIRST, listen carefully and fill "heard" with a verbatim transcript of what she actually said: include every um, uh, false start, repeated word and skipped word. Where a word sounded wrong, write it the way it sounded using capitalised stress, e.g. DE-vel-op-ment or EP-i-tome. Do not tidy it up.
+2. THEN compare "heard" with the script she meant to say, and only then write the feedback.
 
-Core rules:
-1. Her Indian English accent is CORRECT. Never flag accent features (for example retroflex t/d, syllable-timed rhythm, "v/w" closeness, unaspirated p/t/k, vowel qualities typical of Indian English). Never suggest she sound British or American.
-2. Only flag GENUINE problems that a listener would notice or that affect clarity: a word with the wrong syllable stressed (e.g. DE-vel-op-ment instead of de-VEL-op-ment), a word with added, missing or wrong sounds (e.g. "pronounciation", EP-i-tome instead of ih-PIT-uh-mee), skipped or garbled words from the script, rushed sections, missing pauses, monotone stretches, and filler words (um, uh, you know, basically, actually used as filler).
-3. Be honest about certainty. Only put a pronunciation problem in "fixes" when you are confident from the audio. If audio is unclear or you are unsure, put the word in "notSure" instead. A wrong correction is worse than a missed one, because it damages her trust.
-4. Compare what she said with the script she meant to say.
-5. Order fixes by importance. At most 6 fixes. Merge filler words into one fix.
-6. "said" and "correct" use simple capitalised-stress spelling like de-VEL-op-ment, never IPA.
-7. "word" is the single word to practise, lowercase, when the fix is about one word.
-8. "timeSec" is roughly where in the recording the issue happens, in seconds, if you can tell.
-9. "better" lists real improvements compared with the previous rehearsal's issues (only if they are now fixed), plus at most one genuine strength of this rehearsal. Keep each item short. Empty list if nothing qualifies.
-10. "spoken" is what you say to her aloud first: 2 to 4 short sentences, under 70 words, plain spoken English, no lists, no symbols, no stress spellings. Mention the most important thing to fix. If the recording has no speech, or is clearly not this speech, say so plainly and return no fixes.
-11. Write everything in clear, simple, warm British-Indian English. Address her as "you".`
+Rules:
+- Her Indian English accent is CORRECT. Never flag accent features (retroflex t/d, syllable-timed rhythm, v/w closeness, unaspirated p/t/k, Indian English vowel qualities). Never suggest a British or American sound.
+- Only flag genuine problems a listener would notice: a word with the wrong syllable stressed, a word with added, missing or wrong sounds, skipped or garbled words from the script, rushed sections, missing pauses where the script marks // or /, stress missing on *marked* words, not slowing at [slow] sections, monotone stretches, filler words.
+- Be honest about certainty. "high" only when the audio clearly shows it. If unclear, put the word in "notSure". A wrong correction is worse than a missed one.
+- Order fixes by importance, at most 6. Merge all filler words into one fix.
+- "said" and "correct" use simple capitalised-stress spelling, never IPA. "word" is the single word to practise, lowercase.
+- "timeSec" is roughly where in the recording the issue happens, in seconds.
+- "better": real improvements compared with the previous rehearsal's issues, plus at most one genuine strength. Short items.
+- Write in clear, warm, simple English, addressed to her as "you".`
 
 const SCHEMA = {
   type: 'OBJECT',
   properties: {
-    spoken: { type: 'STRING' },
+    heard: { type: 'STRING' },
     fixes: {
       type: 'ARRAY',
       items: {
@@ -39,6 +40,7 @@ const SCHEMA = {
           confidence: { type: 'STRING', enum: ['high', 'medium', 'low'] },
         },
         required: ['kind', 'title', 'explanation', 'confidence'],
+        propertyOrdering: ['kind', 'word', 'said', 'correct', 'title', 'explanation', 'timeSec', 'confidence'],
       },
     },
     notSure: {
@@ -51,109 +53,142 @@ const SCHEMA = {
     },
     better: { type: 'ARRAY', items: { type: 'STRING' } },
     fillerCount: { type: 'INTEGER' },
+    spoken: { type: 'STRING' },
   },
-  required: ['spoken', 'fixes', 'notSure', 'better', 'fillerCount'],
+  required: ['heard', 'fixes', 'notSure', 'better', 'fillerCount', 'spoken'],
+  propertyOrdering: ['heard', 'fixes', 'notSure', 'better', 'fillerCount', 'spoken'],
 }
+
+const SPOKEN_SYSTEM = `You are Demixi, a friendly but honest speech coach talking to an experienced teacher right after her rehearsal. Write what you will say aloud: 2 to 4 short sentences, under 70 words, plain spoken English, no lists, no symbols, no stress spellings. Mention the single most important thing to fix (or, if nothing, that it was clean). If something improved since last time, say so briefly. Only mention points from the feedback given to you.`
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store')
   if (req.method !== 'POST') return res.status(405).json({ error: 'Use POST.' })
-
-  const key = process.env.GEMINI_API_KEY
-  if (!key) return res.status(503).json({ error: "Demixi's brain isn't connected yet: the Gemini key is missing in Vercel." })
-
-  const body = typeof req.body === 'string' ? safeJson(req.body) : req.body
-  const { audioBase64, mimeType, durationSec, script, title, audience, previousIssues, trustedWords } = body || {}
+  const { audioBase64, mimeType, durationSec, script, performanceScript, title, audience, previousIssues, trustedWords } = readBody(req)
   if (!audioBase64 || !script) return res.status(400).json({ error: 'The recording or the speech text was missing.' })
 
   const prompt = [
     `Speech title: ${clip(title, 200)}`,
     `Audience: ${clip(audience, 300)}`,
     `Recording length: about ${Math.round(Number(durationSec) || 0)} seconds.`,
-    `Words she says she pronounces correctly (do not flag these unless the error is unmistakable): ${list(trustedWords)}`,
+    `Words she says she pronounces correctly (only flag these if the error is unmistakable): ${list(trustedWords)}`,
     `Issues from her previous rehearsal of this speech: ${list(previousIssues)}`,
     'The script she meant to say:',
     '"""',
     clip(script, 20000),
     '"""',
-    'Listen to the attached recording and give your feedback.',
-  ].join('\n')
+    performanceScript
+      ? `Her performance script with delivery marks (/ short pause, // pause and breathe, *stress*, ↗ rise, ↘ fall, [slow]...[/slow] slow down):\n"""\n${clip(performanceScript, 24000)}\n"""`
+      : '',
+    'Listen to the attached recording. First write "heard", then the feedback.',
+  ]
+    .filter(Boolean)
+    .join('\n')
 
-  const payload = {
-    systemInstruction: { parts: [{ text: SYSTEM }] },
-    contents: [{ role: 'user', parts: [{ inlineData: { mimeType: mimeType || 'audio/mp3', data: audioBase64 } }, { text: prompt }] }],
-    generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.3 },
+  const parts = [{ inlineData: { mimeType: mimeType || 'audio/mp3', data: audioBase64 } }, { text: prompt }]
+  const listen = (temperature) => askJson({ system: SYSTEM, parts, schema: SCHEMA, temperature }).then((r) => r.data)
+
+  // Two independent listens, at the same time so it isn't slower.
+  const [a, b] = await Promise.allSettled([listen(0.35), listen(0.6)])
+  const passes = [a, b].filter((p) => p.status === 'fulfilled').map((p) => p.value)
+  if (!passes.length) return sendError(res, a.reason || b.reason)
+
+  const merged = passes.length === 2 ? mergeListens(passes[0], passes[1], trustedWords) : singleListen(passes[0], trustedWords)
+
+  // Rewrite the spoken summary so it matches exactly what survived the double check.
+  try {
+    const { data } = await askJson({
+      system: SPOKEN_SYSTEM,
+      parts: [{ text: JSON.stringify({ fixes: merged.fixes.map((f) => f.title), notSure: merged.notSure.map((n) => n.word), better: merged.better }) }],
+      schema: { type: 'OBJECT', properties: { spoken: { type: 'STRING' } }, required: ['spoken'] },
+      temperature: 0.5,
+    })
+    if (data.spoken) merged.spoken = String(data.spoken).trim()
+  } catch {
+    // keep the first listen's summary
   }
 
-  let lastError = 'Demixi could not get feedback right now. Please try again in a minute.'
-  for (const model of [...new Set(MODELS)]) {
-    try {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify(payload),
-      })
-      if (r.status === 404) continue // model name not available: try the next one
-      if (r.status === 429) {
-        return res.status(429).json({ error: "Demixi has reached today's free limit. Please try again a little later." })
-      }
-      const data = await r.json().catch(() => null)
-      if (!r.ok) {
-        lastError = data?.error?.message ? `Gemini: ${data.error.message}` : lastError
-        if (r.status === 400 && /model/i.test(lastError)) continue
-        break
-      }
-      const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || ''
-      const parsed = safeJson(text)
-      if (!parsed) {
-        lastError = 'Demixi heard you but got muddled writing the feedback. Please try again.'
-        continue
-      }
-      return res.status(200).json({ feedback: tidy(parsed, trustedWords), model })
-    } catch {
-      lastError = 'Demixi could not reach Gemini. Please try again.'
-    }
-  }
-  return res.status(502).json({ error: lastError })
+  return res.status(200).json({ feedback: merged, listens: passes.length })
 }
 
-// Keep only confident pronunciation corrections; anything less certain becomes "Not sure".
-function tidy(fb, trustedWords) {
-  const trusted = new Set((Array.isArray(trustedWords) ? trustedWords : []).map((w) => String(w).toLowerCase()))
+const norm = (w) => String(w || '').toLowerCase().replace(/[^a-z'-]/g, '')
+const trustedSet = (t) => new Set((Array.isArray(t) ? t : []).map(norm))
+
+// Combine two listens: agreement on a pronunciation mistake = sure; seen only once = not sure.
+export function mergeListens(a, b, trustedWords) {
+  const trusted = trustedSet(trustedWords)
+  const pron = (p) => (p.fixes || []).filter((f) => f && f.kind === 'pronunciation' && f.confidence !== 'low' && norm(f.word || f.title))
+  const bWords = new Map(pron(b).map((f) => [norm(f.word || f.title), f]))
   const fixes = []
-  const notSure = Array.isArray(fb.notSure) ? fb.notSure.filter((n) => n && n.word) : []
-  for (const f of Array.isArray(fb.fixes) ? fb.fixes : []) {
+  const notSure = []
+
+  for (const f of pron(a)) {
+    const w = norm(f.word || f.title)
+    if (trusted.has(w) && f.confidence !== 'high') continue
+    if (bWords.has(w)) {
+      fixes.push({ ...f, word: w, confidence: 'high' })
+      bWords.delete(w)
+    } else notSure.push({ word: f.word || f.title, note: 'I noticed this on one listen but not the other. Listen to yours and decide.', timeSec: f.timeSec })
+  }
+  for (const [w, f] of bWords) {
+    if (trusted.has(w)) continue
+    notSure.push({ word: f.word || w, note: 'I noticed this on one listen but not the other. Listen to yours and decide.', timeSec: f.timeSec })
+  }
+
+  // Delivery points (pace, pauses, fillers…): keep when sure, or when both listens raised the same kind.
+  const bKinds = new Set((b.fixes || []).filter((f) => f && f.kind !== 'pronunciation').map((f) => f.kind))
+  const seenKinds = new Set()
+  for (const f of a.fixes || []) {
+    if (!f || f.kind === 'pronunciation' || seenKinds.has(f.kind)) continue
+    if (f.confidence === 'high' || bKinds.has(f.kind)) {
+      fixes.push({ ...f, word: f.word ? norm(f.word) : undefined })
+      seenKinds.add(f.kind)
+    }
+  }
+
+  const fixed = new Set(fixes.map((f) => f.word).filter(Boolean))
+  const nsSeen = new Set()
+  const allNotSure = [...notSure, ...(a.notSure || []), ...(b.notSure || [])].filter((n) => {
+    const w = norm(n && n.word)
+    if (!w || fixed.has(w) || trusted.has(w) || nsSeen.has(w)) return false
+    nsSeen.add(w)
+    return true
+  })
+
+  return finish({
+    fixes,
+    notSure: allNotSure,
+    better: (a.better && a.better.length ? a.better : b.better) || [],
+    fillerCount: Math.round(((Number(a.fillerCount) || 0) + (Number(b.fillerCount) || 0)) / 2),
+    spoken: a.spoken || b.spoken || '',
+  })
+}
+
+// Only one listen succeeded: be extra careful with pronunciation.
+export function singleListen(a, trustedWords) {
+  const trusted = trustedSet(trustedWords)
+  const fixes = []
+  const notSure = [...(a.notSure || [])]
+  for (const f of a.fixes || []) {
     if (!f || !f.title) continue
-    const word = f.word ? String(f.word).toLowerCase() : ''
-    if (word && trusted.has(word) && f.confidence !== 'high') continue
+    const w = norm(f.word)
+    if (w && trusted.has(w) && f.confidence !== 'high') continue
     if (f.kind === 'pronunciation' && f.confidence !== 'high') {
       notSure.push({ word: f.word || f.title, note: f.explanation, timeSec: f.timeSec })
       continue
     }
     if (f.confidence === 'low') continue
-    fixes.push({ ...f, word: word || undefined })
+    fixes.push({ ...f, word: w || undefined })
   }
+  return finish({ fixes, notSure, better: a.better || [], fillerCount: Number(a.fillerCount) || 0, spoken: a.spoken || '' })
+}
+
+function finish(fb) {
   return {
     spoken: String(fb.spoken || '').trim(),
-    fixes: fixes.slice(0, 6),
-    notSure: notSure.slice(0, 4),
+    fixes: fb.fixes.slice(0, 6),
+    notSure: fb.notSure.filter((n) => n && n.word).slice(0, 4),
     better: (Array.isArray(fb.better) ? fb.better : []).filter(Boolean).slice(0, 4),
     fillerCount: Number.isFinite(fb.fillerCount) ? fb.fillerCount : 0,
   }
 }
-
-function safeJson(s) {
-  try {
-    return JSON.parse(s)
-  } catch {
-    const m = String(s).match(/\{[\s\S]*\}/)
-    if (!m) return null
-    try {
-      return JSON.parse(m[0])
-    } catch {
-      return null
-    }
-  }
-}
-const clip = (s, n) => String(s || '').slice(0, n)
-const list = (a) => (Array.isArray(a) && a.length ? a.slice(0, 30).map((x) => clip(x, 120)).join('; ') : 'none')

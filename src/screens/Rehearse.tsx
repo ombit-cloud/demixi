@@ -3,6 +3,8 @@ import { MicIcon, PauseIcon, PlayIcon, Spinner, TopBar } from '../components'
 import { formatTime, startRecording, toMp3, type Recorder } from '../lib/audio'
 import { getSpeech, listRehearsals, newId, saveRehearsal } from '../lib/db'
 import { getFeedback } from '../lib/feedback'
+import { haptic } from '../lib/haptics'
+import MarkedScript from '../MarkedScript'
 import type { Rehearsal, Speech } from '../types'
 
 const MAX_SECONDS = 12 * 60 // keeps each upload under the server's size limit
@@ -53,18 +55,21 @@ export default function Rehearse({ id }: { id: string }) {
     setError('')
     try {
       rec.current = await startRecording()
+      haptic.start()
       setSeconds(0)
       setPhase('recording')
       // Keep the screen awake during the speech, where the phone allows it.
       const nav = navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }
       wake.current = (await nav.wakeLock?.request('screen').catch(() => null)) ?? null
     } catch {
+      haptic.warn()
       setError('Demixi needs the microphone. Tap Start again and choose "Allow" when the phone asks.')
     }
   }
 
   const togglePause = () => {
     if (!rec.current) return
+    haptic.pause()
     if (phase === 'recording') {
       rec.current.pause()
       setPhase('paused')
@@ -76,6 +81,7 @@ export default function Rehearse({ id }: { id: string }) {
 
   const finish = async () => {
     if (!rec.current || !speech) return
+    haptic.stop()
     setPhase('working')
     wake.current?.release().catch(() => {})
     setWorkMsg('Saving your rehearsal…')
@@ -88,10 +94,13 @@ export default function Rehearse({ id }: { id: string }) {
       await saveRehearsal(rehearsal)
     } catch {
       setPhase('ready')
+      haptic.warn()
       setError("Sorry, that recording couldn't be saved. Please try once more.")
       return
     }
-    await getFeedback(rehearsal, speech, setWorkMsg)
+    const done = await getFeedback(rehearsal, speech, setWorkMsg)
+    if (done.feedback) haptic.ready()
+    else haptic.warn()
     sessionStorage.setItem('demixi-autoplay', rehearsal.id)
     window.location.hash = `#/feedback/${rehearsal.id}`
   }
@@ -118,9 +127,11 @@ export default function Rehearse({ id }: { id: string }) {
       </div>
 
       <div className="stage-script" aria-label="Your speech">
-        {speech.text.split(/\n+/).map((p, i) => (
-          <p key={i}>{p}</p>
-        ))}
+        {speech.script ? (
+          <MarkedScript script={speech.script} watchWords={speech.watchWords} />
+        ) : (
+          speech.text.split(/\n+/).map((p, i) => <p key={i}>{p}</p>)
+        )}
       </div>
 
       <div className="bars" aria-hidden="true">
