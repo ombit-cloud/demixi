@@ -168,3 +168,40 @@ h2 { margin: 6px 0 0; font-size: 18px; font-weight: 700; }
 .error-dark { margin: 0; padding: 10px 12px; border-radius: 12px; background: #4a1d1a; color: #ffd9d4; font-size: 14px; }
 .mini-spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; animation: spin 0.8s linear infinite; }
 .is-playing { outline: 2px solid var(--marigold); outline-offset: 1px; }
+
+/* ---------- Gentle motion (0.2.2) ---------- */
+.page { flex: 1; display: flex; flex-direction: column; animation: page-same 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.page.fwd { animation-name: page-fwd; }
+.page.back { animation-name: page-back; }
+@keyframes page-same { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes page-fwd { from { opacity: 0; transform: translateX(32px); } to { opacity: 1; transform: none; } }
+@keyframes page-back { from { opacity: 0; transform: translateX(-32px); } to { opacity: 1; transform: none; } }
+
+/* Cards arrive one after another */
+.stagger > * { animation: rise 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.stagger > :nth-child(2) { animation-delay: 40ms; }
+.stagger > :nth-child(3) { animation-delay: 80ms; }
+.stagger > :nth-child(4) { animation-delay: 120ms; }
+.stagger > :nth-child(5) { animation-delay: 160ms; }
+.stagger > :nth-child(6) { animation-delay: 200ms; }
+.stagger > :nth-child(7) { animation-delay: 240ms; }
+.stagger > :nth-child(8) { animation-delay: 280ms; }
+.stagger > :nth-child(n + 9) { animation-delay: 320ms; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+/* Buttons respond to the finger */
+button, .btn, .card-link, .row-link, .nav a { transition: transform 0.12s ease, background-color 0.2s ease, box-shadow 0.2s ease; }
+button:active:not(:disabled), .btn:active, .card-link:active, .row-link:active { transform: scale(0.97); }
+.nav a:active { transform: scale(0.92); }
+
+/* Recording: the dot breathes, the start button glows softly */
+.dot.live { animation: breathe 1.4s ease-in-out infinite; }
+@keyframes breathe { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.5); opacity: 0.6; } }
+.stage-start { animation: glow 2.4s ease-in-out infinite; }
+@keyframes glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(242, 169, 59, 0.45); } 50% { box-shadow: 0 0 0 14px rgba(242, 169, 59, 0); } }
+.is-playing { animation: glow 1.8s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .page, .stagger > *, .dot.live, .stage-start, .is-playing { animation: none !important; }
+  button:active, .btn:active { transform: none; }
+}

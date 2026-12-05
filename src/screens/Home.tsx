@@ -3,6 +3,7 @@ import { DemixiMark, MicIcon, PlusIcon, SoundButton } from '../components'
 import { listRehearsals, listSpeeches } from '../lib/db'
 import { isActive, say, stopAll, toggle, usePlayer } from '../lib/player'
 import { daysUntil, niceDate, today } from '../lib/dates'
+import { hapticsOn, setHaptics } from '../lib/haptics'
 import type { Rehearsal, Speech } from '../types'
 
 export type ServerState = 'checking' | 'ok' | 'no-key' | 'unreachable'
@@ -26,6 +27,7 @@ export default function Home({
   const [next, setNext] = useState<Speech | null | undefined>(undefined)
   const [rehearsals, setRehearsals] = useState<Rehearsal[]>([])
   const player = usePlayer()
+  const [buzzOn, setBuzzOn] = useState(hapticsOn())
 
   useEffect(() => () => stopAll(), [])
 
@@ -46,7 +48,7 @@ export default function Home({
   }[server]
 
   return (
-    <main className="screen">
+    <main className="screen stagger">
       <div className="brand">
         <DemixiMark size={32} />
         Demixi
@@ -120,6 +122,17 @@ export default function Home({
           <PlusIcon /> New speech
         </a>
       )}
+
+      <button
+        className="link-center"
+        aria-pressed={buzzOn}
+        onClick={() => {
+          setHaptics(!buzzOn)
+          setBuzzOn(!buzzOn)
+        }}
+      >
+        Vibration: {buzzOn ? 'On' : 'Off'}
+      </button>
 
       <p className="status" role="status">
         <span className={'dot ' + (server === 'ok' ? 'ok' : server === 'checking' ? '' : 'bad')} />

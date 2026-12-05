@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { TopBar } from '../components'
 import { newId, saveSpeech } from '../lib/db'
+import { haptic } from '../lib/haptics'
 
 export default function NewSpeech() {
   const [title, setTitle] = useState('')
@@ -11,8 +12,14 @@ export default function NewSpeech() {
   const [error, setError] = useState('')
 
   const save = async () => {
-    if (!title.trim()) return setError('Please give the speech a title.')
-    if (text.trim().split(/\s+/).length < 15) return setError('Please paste the full speech text.')
+    if (!title.trim()) {
+      haptic.warn()
+      return setError('Please give the speech a title.')
+    }
+    if (text.trim().split(/\s+/).length < 15) {
+      haptic.warn()
+      return setError('Please paste the full speech text.')
+    }
     const id = newId()
     await saveSpeech({ id, title: title.trim(), audience: audience.trim(), date, minutes, text: text.trim(), createdAt: Date.now() })
     window.location.hash = `#/speech/${id}`

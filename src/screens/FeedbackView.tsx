@@ -3,6 +3,7 @@ import { CheckIcon, MicIcon, PauseIcon, PlayIcon, SoundButton, Spinner, TopBar }
 import { formatTime } from '../lib/audio'
 import { addTrustedWord, getRehearsal, getSpeech, listRehearsals, saveRehearsal } from '../lib/db'
 import { getFeedback } from '../lib/feedback'
+import { haptic } from '../lib/haptics'
 import { isActive, playRecording, say, stopAll, toggle, usePlayer } from '../lib/player'
 import type { Fix, Rehearsal, Speech } from '../types'
 
@@ -45,6 +46,8 @@ export default function FeedbackView({ id }: { id: string }) {
     stopAll()
     setRetrying('Demixi is listening back…')
     const updated = await getFeedback(r, speech, setRetrying)
+    if (updated.feedback) haptic.ready()
+    else haptic.warn()
     setRetrying('')
     setR({ ...updated })
   }
@@ -80,7 +83,7 @@ export default function FeedbackView({ id }: { id: string }) {
   const summaryActive = isActive(player, 'summary')
 
   return (
-    <main className="screen">
+    <main className="screen stagger">
       <TopBar back={`#/speech/${r.speechId}`} label={`Rehearsal ${number} · ${formatTime(r.durationSec)}`} />
       <h1>{fb ? "Here's what I heard" : 'No feedback yet'}</h1>
 
