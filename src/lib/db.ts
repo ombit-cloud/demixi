@@ -3,7 +3,7 @@
 import type { Rehearsal, Speech } from '../types'
 
 const DB_NAME = 'demixi'
-const DB_VERSION = 1
+const DB_VERSION = 2
 
 let dbPromise: Promise<IDBDatabase> | null = null
 
@@ -19,6 +19,7 @@ function open(): Promise<IDBDatabase> {
         store.createIndex('speechId', 'speechId')
       }
       if (!db.objectStoreNames.contains('settings')) db.createObjectStore('settings')
+      if (!db.objectStoreNames.contains('voice')) db.createObjectStore('voice')
     }
     req.onsuccess = () => resolve(req.result)
     req.onerror = () => reject(req.error)
@@ -70,3 +71,7 @@ export const addTrustedWord = async (word: string) => {
   if (!words.includes(w)) words.push(w)
   await run('settings', 'readwrite', (st) => st.put(words, 'trustedWords'))
 }
+
+// Demixi's voice clips, kept so the same sentence or word never needs fetching twice.
+export const getVoiceClip = (key: string) => run<Blob | undefined>('voice', 'readonly', (st) => st.get(key))
+export const saveVoiceClip = (key: string, clip: Blob) => run('voice', 'readwrite', (st) => st.put(clip, key))

@@ -7,7 +7,7 @@ import Rehearse from './screens/Rehearse'
 import SpeechDetail from './screens/SpeechDetail'
 import Speeches from './screens/Speeches'
 
-const APP_VERSION = '0.2'
+const APP_VERSION = '0.2.1'
 
 // Android Chrome fires this event when Demixi can be installed.
 type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }

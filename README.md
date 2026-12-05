@@ -21,7 +21,7 @@ It's an installable web app (PWA): it opens from her Android home screen like an
 | App (React + Vite) | This repository |
 | Hosting and private server functions (`/api`) | Vercel, free plan |
 | Listening, pronunciation checking, feedback | Gemini API, free tier (`api/feedback.js`) |
-| Demixi's voice | The phone's built-in text-to-speech (Indian English where available) |
+| Demixi's voice | Gemini text-to-speech, free tier (`api/speak.js`), cached on the phone; the phone's own voice is the backup |
 | Speeches, recordings, My Words | Stored on the phone itself |
 
 ## Secret keys
@@ -31,6 +31,8 @@ Project → Settings → Environment Variables:
 
 - `GEMINI_API_KEY` (required)
 - `GEMINI_MODEL` (optional; defaults to `gemini-3.5-flash`, falling back to `gemini-2.5-flash`)
+- `GEMINI_VOICE` (optional; Demixi's voice, default `Sulafat`, which Google describes as warm)
+- `GEMINI_TTS_MODEL` (optional; tried before the built-in list of voice models)
 
 ## Running it on a computer (optional)
 
