@@ -4,7 +4,8 @@ import { formatTime } from '../lib/audio'
 import { addTrustedWord, getRehearsal, getSpeech, listRehearsals, saveRehearsal } from '../lib/db'
 import { getFeedback } from '../lib/feedback'
 import { haptic } from '../lib/haptics'
-import { isActive, playRecording, say, stopAll, toggle, usePlayer } from '../lib/player'
+import { isActive, playRecording, prefetchMany, say, stopAll, toggle, usePlayer } from '../lib/player'
+import { dropWord } from '../lib/words'
 import type { Fix, Rehearsal, Speech } from '../types'
 
 export default function FeedbackView({ id }: { id: string }) {
@@ -25,6 +26,10 @@ export default function FeedbackView({ id }: { id: string }) {
       if (x.feedback?.spoken && sessionStorage.getItem('demixi-autoplay') === x.id) {
         sessionStorage.removeItem('demixi-autoplay')
         say('summary', x.feedback.spoken)
+      }
+      // Get the practice words ready in the background, so "Hear correct" plays straight away.
+      if (x.feedback) {
+        prefetchMany([...x.feedback.fixes.map((f) => f.word ?? ''), ...x.feedback.notSure.map((n) => n.word)])
       }
     })
     return () => stopAll()
@@ -53,7 +58,10 @@ export default function FeedbackView({ id }: { id: string }) {
   }
   const dispute = async (f: Fix) => {
     const next = { ...r, disputed: [...r.disputed, f.title] }
-    if (f.word) await addTrustedWord(f.word)
+    if (f.word) {
+      await addTrustedWord(f.word)
+      await dropWord(f.word)
+    }
     await saveRehearsal(next)
     setR(next)
   }
@@ -184,6 +192,11 @@ export default function FeedbackView({ id }: { id: string }) {
             </>
           )}
 
+          {open.some((f) => f.word) && (
+            <a className="btn btn-outline" href={`#/word/${encodeURIComponent(open.find((f) => f.word)!.word!)}`} onClick={stopAll}>
+              Practise “{open.find((f) => f.word)!.word}” now
+            </a>
+          )}
           <a className="btn btn-primary" href={`#/rehearse/${r.speechId}`} onClick={stopAll}>
             <MicIcon /> Rehearse again
           </a>

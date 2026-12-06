@@ -2,6 +2,7 @@ import type { Rehearsal, Speech } from '../types'
 import { requestFeedback } from './api'
 import { getTrustedWords, listRehearsals, saveRehearsal } from './db'
 import { prefetchVoice } from './player'
+import { learnFromRehearsal } from './words'
 
 // Ask Gemini for feedback on a saved rehearsal. Used after recording, and again from "Try again".
 export async function getFeedback(r: Rehearsal, speech: Speech, onMsg: (m: string) => void = () => {}) {
@@ -21,6 +22,7 @@ export async function getFeedback(r: Rehearsal, speech: Speech, onMsg: (m: strin
     })
     r.feedback = feedback
     r.error = undefined
+    await learnFromRehearsal(r, feedback, speech).catch(() => {})
     // Prepare Demixi's spoken summary now, so it plays straight away on the feedback screen.
     if (feedback.spoken) {
       onMsg('Demixi is getting ready to talk you through it…')

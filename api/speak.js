@@ -1,5 +1,7 @@
 // Demixi's voice: turns a short text into natural speech with Gemini's text-to-speech.
-// Returns a WAV file as base64. The phone caches each clip, so the same words never cost twice.
+// Returns a small MP3 as base64 (about 10x smaller than WAV, so it reaches the phone fast).
+// The phone caches each clip, so the same words never cost twice.
+import { Mp3Encoder } from '@breezystack/lamejs'
 
 const VOICE = process.env.GEMINI_VOICE || 'Sulafat' // listed by Google as "Warm"
 const DEFAULT_STYLE = 'warm, calm and encouraging, like a kind mentor, with a gentle Indian English accent, at a relaxed pace'
@@ -11,6 +13,8 @@ const ATTEMPTS = [
   { api: 'generate', model: 'gemini-2.5-flash-preview-tts' },
   { api: 'interactions', model: 'gemini-3.8-flash-tts' },
 ]
+
+let preferred = null // remembered while this server instance stays warm
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store')
@@ -25,10 +29,15 @@ export default async function handler(req, res) {
 
   let lastError = 'Demixi could not make her voice right now.'
   let limited = false
-  for (const a of ATTEMPTS) {
+  // Try the model that worked last time first, so we don't waste time on ones that aren't available.
+  const order = preferred ? [preferred, ...ATTEMPTS.filter((a) => a !== preferred)] : ATTEMPTS
+  for (const a of order) {
     try {
       const out = a.api === 'generate' ? await viaGenerate(a.model, key, text, style) : await viaInteractions(a.model, key, text, style)
-      if (out.ok) return res.status(200).json({ audioBase64: out.wav, mimeType: 'audio/wav', model: a.model })
+      if (out.ok) {
+        preferred = a
+        return res.status(200).json({ audioBase64: toMp3Base64(out.pcm, out.rate), mimeType: 'audio/mpeg', model: a.model })
+      }
       if (out.status === 429) limited = true
       lastError = out.error || lastError
     } catch {
@@ -54,7 +63,7 @@ async function viaGenerate(model, key, text, style) {
   if (!r.ok) return { ok: false, status: r.status, error: data?.error?.message }
   const part = data?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)
   if (!part) return { ok: false, status: 502, error: 'No audio came back.' }
-  return { ok: true, wav: toWavBase64(part.inlineData.data, part.inlineData.mimeType) }
+  return { ok: true, ...toPcm(part.inlineData.data, part.inlineData.mimeType) }
 }
 
 async function viaInteractions(model, key, text, style) {
@@ -72,30 +81,43 @@ async function viaInteractions(model, key, text, style) {
   if (!r.ok) return { ok: false, status: r.status, error: data?.error?.message }
   for (const step of data?.steps || []) {
     for (const c of step?.content || []) {
-      if (c?.type === 'audio' && c.data) return { ok: true, wav: toWavBase64(c.data, c.mime_type || c.mimeType) }
+      if (c?.type === 'audio' && c.data) return { ok: true, ...toPcm(c.data, c.mime_type || c.mimeType) }
     }
   }
   return { ok: false, status: 502, error: 'No audio came back.' }
 }
 
-// Older models return raw 16-bit PCM (24 kHz mono); wrap it in a WAV header so phones can play it.
-function toWavBase64(b64, mime) {
-  const pcm = Buffer.from(b64, 'base64')
-  if (pcm.subarray(0, 4).toString('ascii') === 'RIFF') return b64
+// Gemini returns either raw 16-bit PCM (usually 24 kHz mono) or a WAV file. Get the raw samples either way.
+function toPcm(b64, mime) {
+  const buf = Buffer.from(b64, 'base64')
+  if (buf.subarray(0, 4).toString('ascii') === 'RIFF') {
+    const rate = buf.readUInt32LE(24)
+    let off = 12
+    while (off + 8 <= buf.length) {
+      const id = buf.subarray(off, off + 4).toString('ascii')
+      const size = buf.readUInt32LE(off + 4)
+      if (id === 'data') return { pcm: buf.subarray(off + 8, off + 8 + size), rate }
+      off += 8 + size
+    }
+    return { pcm: buf.subarray(44), rate }
+  }
   const rate = Number((/rate=(\d+)/.exec(mime || '') || [])[1]) || 24000
-  const h = Buffer.alloc(44)
-  h.write('RIFF', 0)
-  h.writeUInt32LE(36 + pcm.length, 4)
-  h.write('WAVE', 8)
-  h.write('fmt ', 12)
-  h.writeUInt32LE(16, 16)
-  h.writeUInt16LE(1, 20) // PCM
-  h.writeUInt16LE(1, 22) // mono
-  h.writeUInt32LE(rate, 24)
-  h.writeUInt32LE(rate * 2, 28)
-  h.writeUInt16LE(2, 32)
-  h.writeUInt16LE(16, 34)
-  h.write('data', 36)
-  h.writeUInt32LE(pcm.length, 40)
-  return Buffer.concat([h, pcm]).toString('base64')
+  return { pcm: buf, rate }
+}
+
+function toMp3Base64(pcmBuf, rate) {
+  // Copy into a fresh, aligned buffer (Node may hand us an oddly aligned slice).
+  const n = Math.floor(pcmBuf.length / 2)
+  const ab = new ArrayBuffer(n * 2)
+  new Uint8Array(ab).set(pcmBuf.subarray(0, n * 2))
+  const samples = new Int16Array(ab)
+  const enc = new Mp3Encoder(1, rate, 48)
+  const parts = []
+  for (let i = 0; i < samples.length; i += 11520) {
+    const out = enc.encodeBuffer(samples.subarray(i, i + 11520))
+    if (out.length) parts.push(Buffer.from(out))
+  }
+  const end = enc.flush()
+  if (end.length) parts.push(Buffer.from(end))
+  return Buffer.concat(parts).toString('base64')
 }

@@ -94,11 +94,30 @@ export function prefetchVoice(text: string) {
   )
 }
 
+/** Prepare several clips in the background, one at a time (gentle on the free limit). */
+let queue: Promise<unknown> = Promise.resolve()
+export function prefetchMany(texts: string[]) {
+  for (const t of [...new Set(texts.filter(Boolean))]) {
+    queue = queue.then(() => getClip(t, false).catch(() => undefined))
+  }
+  return queue
+}
+
 const WORD_STYLE = 'clearly and naturally, with correct word stress, in a warm voice with a gentle Indian English accent'
 const SLOW_STYLE = 'slowly and very clearly, keeping the natural word stress, in a warm voice with a gentle Indian English accent'
 
-async function getClip(text: string, slow: boolean): Promise<Blob> {
+const inflight = new Map<string, Promise<Blob>>()
+
+function getClip(text: string, slow: boolean): Promise<Blob> {
   const key = (slow ? 'slow|' : '') + text
+  const running = inflight.get(key)
+  if (running) return running
+  const p = fetchClip(text, slow, key).finally(() => inflight.delete(key))
+  inflight.set(key, p)
+  return p
+}
+
+async function fetchClip(text: string, slow: boolean, key: string): Promise<Blob> {
   const cached = await getVoiceClip(key).catch(() => undefined)
   if (cached) return cached
   const isShort = text.split(/\s+/).length <= 3
@@ -109,7 +128,7 @@ async function getClip(text: string, slow: boolean): Promise<Blob> {
   })
   const data = await res.json().catch(() => null)
   if (!res.ok || !data?.audioBase64) throw new Error(data?.error || 'voice unavailable')
-  const blob = await (await fetch(`data:${data.mimeType || 'audio/wav'};base64,${data.audioBase64}`)).blob()
+  const blob = await (await fetch(`data:${data.mimeType || 'audio/mpeg'};base64,${data.audioBase64}`)).blob()
   saveVoiceClip(key, blob).catch(() => {})
   return blob
 }

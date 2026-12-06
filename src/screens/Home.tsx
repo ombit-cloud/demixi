@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
-import { DemixiMark, MicIcon, PlusIcon, SoundButton } from '../components'
+import { CheckIcon, DemixiMark, MicIcon, PlusIcon, SoundButton } from '../components'
 import { listRehearsals, listSpeeches } from '../lib/db'
 import { isActive, say, stopAll, toggle, usePlayer } from '../lib/player'
 import { daysUntil, niceDate, today } from '../lib/dates'
+import { getSetting } from '../lib/db'
+import { wordCounts } from '../lib/words'
 import { hapticsOn, setHaptics } from '../lib/haptics'
 import type { Rehearsal, Speech } from '../types'
 
@@ -28,10 +30,14 @@ export default function Home({
   const [rehearsals, setRehearsals] = useState<Rehearsal[]>([])
   const player = usePlayer()
   const [buzzOn, setBuzzOn] = useState(hapticsOn())
+  const [counts, setCounts] = useState({ practising: 0, mastered: 0 })
+  const [dailyDone, setDailyDone] = useState(false)
 
   useEffect(() => () => stopAll(), [])
 
   useEffect(() => {
+    wordCounts().then(setCounts)
+    getSetting<string>('dailyDone').then((d) => setDailyDone(d === today()))
     listSpeeches().then(async (all) => {
       const n = pickNext(all) ?? null
       setNext(n)
@@ -105,16 +111,24 @@ export default function Home({
       )}
 
       <div className="grid-2">
-        <section className="card card-marigold">
+        <a className="card card-marigold card-link" href="#/daily">
           <span className="card-title">Today's 5 minutes</span>
-          <p className="small">Built from your own rehearsals.</p>
-          <span className="soon">Coming soon</span>
-        </section>
-        <section className="card">
+          <p className="small">{counts.practising ? `${Math.min(3, counts.practising)} words · 1 line · 1 quick talk` : '1 line · 1 quick talk'}</p>
+          {dailyDone ? (
+            <span className="ok-text" style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+              <CheckIcon /> Done today
+            </span>
+          ) : (
+            <span className="go">Start</span>
+          )}
+        </a>
+        <a className="card card-link" href="#/words">
           <span className="card-title">My Words</span>
-          <p className="small">Words to practise will collect here.</p>
-          <span className="soon">Coming soon</span>
-        </section>
+          <p className="small">
+            {counts.practising} practising · {counts.mastered} mastered
+          </p>
+          <span className="go">Open list</span>
+        </a>
       </div>
 
       {next && (

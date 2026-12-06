@@ -1,4 +1,4 @@
-import type { Feedback, Speech, Suggestion } from '../types'
+import type { Feedback, Speech, Suggestion, TalkResult, WordCheck, WordInfo } from '../types'
 import { blobToBase64 } from './audio'
 
 export type FeedbackRequest = {
@@ -55,4 +55,18 @@ export async function requestSuggestions(s: Speech): Promise<Suggestion[]> {
 export async function requestScript(s: Speech, finalText: string): Promise<string> {
   const data = await post<{ script: string }>('/api/prepare', { mode: 'script', ...speechInfo(s, finalText) })
   return data.script
+}
+
+export async function requestWordInfo(word: string, said?: string, sentence?: string): Promise<WordInfo> {
+  return (await post<{ info: WordInfo }>('/api/practice', { mode: 'word-info', word, said, sentence })).info
+}
+
+export async function checkWord(audio: Blob, word: string, pronounce?: string): Promise<WordCheck> {
+  const audioBase64 = await blobToBase64(audio)
+  return (await post<{ check: WordCheck }>('/api/practice', { mode: 'word-check', audioBase64, word, pronounce })).check
+}
+
+export async function requestTalk(audio: Blob, prompt: string, durationSec: number): Promise<TalkResult> {
+  const audioBase64 = await blobToBase64(audio)
+  return (await post<{ talk: TalkResult }>('/api/practice', { mode: 'talk', audioBase64, prompt, durationSec })).talk
 }

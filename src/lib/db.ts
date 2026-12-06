@@ -1,9 +1,9 @@
 // Everything Demixi saves lives on the phone, in the browser's IndexedDB.
 // Nothing is kept on a server.
-import type { Rehearsal, Speech } from '../types'
+import type { Rehearsal, Speech, WordEntry } from '../types'
 
 const DB_NAME = 'demixi'
-const DB_VERSION = 2
+const DB_VERSION = 3
 
 let dbPromise: Promise<IDBDatabase> | null = null
 
@@ -20,6 +20,7 @@ function open(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains('settings')) db.createObjectStore('settings')
       if (!db.objectStoreNames.contains('voice')) db.createObjectStore('voice')
+      if (!db.objectStoreNames.contains('words')) db.createObjectStore('words', { keyPath: 'word' })
     }
     req.onsuccess = () => resolve(req.result)
     req.onerror = () => reject(req.error)
@@ -75,3 +76,13 @@ export const addTrustedWord = async (word: string) => {
 // Demixi's voice clips, kept so the same sentence or word never needs fetching twice.
 export const getVoiceClip = (key: string) => run<Blob | undefined>('voice', 'readonly', (st) => st.get(key))
 export const saveVoiceClip = (key: string, clip: Blob) => run('voice', 'readwrite', (st) => st.put(clip, key))
+
+// My Words
+export const getWord = (word: string) => run<WordEntry | undefined>('words', 'readonly', (st) => st.get(word.toLowerCase()))
+export const saveWord = (w: WordEntry) => run<IDBValidKey>('words', 'readwrite', (st) => st.put(w))
+export const deleteWord = (word: string) => run('words', 'readwrite', (st) => st.delete(word.toLowerCase()))
+export const listWords = () => run<WordEntry[]>('words', 'readonly', (st) => st.getAll())
+
+// Small settings (e.g. the day the daily practice was last finished)
+export const getSetting = <T,>(key: string) => run<T | undefined>('settings', 'readonly', (st) => st.get(key))
+export const setSetting = (key: string, value: unknown) => run('settings', 'readwrite', (st) => st.put(value, key))
