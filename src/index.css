@@ -238,3 +238,29 @@ button:active:not(:disabled), .btn:active, .card-link:active, .row-link:active {
 /* Keep sliding screens from widening the page on phones */
 html, body { overflow-x: hidden; }
 .app { overflow-x: clip; }
+
+/* ---------- Stage 4: My Words and daily practice ---------- */
+.go { font-size: 14px; font-weight: 700; color: var(--indigo); }
+.big-word { font-size: 42px; line-height: 1.1; font-weight: 800; letter-spacing: -1px; margin: 0; overflow-wrap: anywhere; }
+.say-it { font-size: 20px; font-weight: 700; color: var(--indigo); }
+.said.soft { background: #f0eff6; }
+.btn-primary-pill { background: var(--indigo); color: #fff; }
+.word-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; border-top: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+.word-row-main { display: flex; flex-direction: column; gap: 1px; font-size: 17px; }
+.dots { display: flex; gap: 6px; justify-content: center; }
+.dots span { width: 28px; height: 8px; border-radius: 4px; background: #e3d3b5; }
+.dots span.on { background: #1f7a6b; }
+.small-dots span { width: 16px; height: 6px; }
+.try { align-items: center; text-align: center; background: var(--marigold-soft); border: 0; transition: background-color 0.3s ease; }
+.try-right { background: var(--teal-soft); }
+.try-wrong { background: #fce9de; }
+.try-mic { width: 76px; height: 76px; border-radius: 38px; border: 0; background: var(--indigo); color: #fff; display: flex; align-items: center; justify-content: center; }
+.try-mic.live { background: #b42318; animation: glow 1.4s ease-in-out infinite; }
+.try-result { display: flex; flex-direction: column; gap: 4px; align-items: center; }
+.mini-spinner.big { width: 26px; height: 26px; border-width: 3px; }
+.progress { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; gap: 6px; }
+.progress span { height: 6px; border-radius: 3px; background: #dcd9ec; }
+.progress span.done { background: #1f7a6b; }
+.progress span.now { background: var(--indigo); }
+.btn-recording { background: #b42318; color: #fff; }
+.inline-wait { display: flex; align-items: center; gap: 10px; justify-content: center; min-height: 60px; font-size: 16px; color: var(--ink-soft); }

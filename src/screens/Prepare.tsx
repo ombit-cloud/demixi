@@ -3,6 +3,7 @@ import { CheckIcon, DemixiMark, Spinner, TopBar } from '../components'
 import { requestScript, requestSuggestions } from '../lib/api'
 import { getSpeech, saveSpeech } from '../lib/db'
 import { haptic } from '../lib/haptics'
+import { addWord } from '../lib/words'
 import type { Speech, Suggestion } from '../types'
 
 // What she chose for each suggestion.
@@ -61,7 +62,10 @@ export default function Prepare({ id }: { id: string }) {
     for (const s of items) {
       const c = choices[s.id]
       if ((c === 'use' && s.kind !== 'word') || (c === 'swap' && s.replacement)) text = text.replace(s.original, s.replacement)
-      if (c === 'practise' && s.word) watch.add(s.word)
+      if (c === 'practise' && s.word) {
+        watch.add(s.word)
+        await addWord(s.word, { correct: s.pronounce, speechId: speech.id })
+      }
     }
     try {
       const script = await requestScript(speech, text)

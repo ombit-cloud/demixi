@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { BookmarkIcon, DemixiMark, DocIcon, HomeIcon } from './components'
+import { BookmarkIcon, DocIcon, HomeIcon } from './components'
 import FeedbackView from './screens/FeedbackView'
 import { haptic } from './lib/haptics'
 import Home, { type ServerState } from './screens/Home'
@@ -9,8 +9,11 @@ import Rehearse from './screens/Rehearse'
 import ScriptView from './screens/ScriptView'
 import SpeechDetail from './screens/SpeechDetail'
 import Speeches from './screens/Speeches'
+import Daily from './screens/Daily'
+import WordCard from './screens/WordCard'
+import Words from './screens/Words'
 
-const APP_VERSION = '0.3'
+const APP_VERSION = '0.4'
 
 // Android Chrome fires this event when Demixi can be installed.
 type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }
@@ -20,6 +23,8 @@ type Route =
   | { name: 'speeches' }
   | { name: 'words' }
   | { name: 'new' }
+  | { name: 'daily' }
+  | { name: 'word'; id: string }
   | { name: 'speech'; id: string }
   | { name: 'prepare'; id: string }
   | { name: 'script'; id: string }
@@ -27,12 +32,13 @@ type Route =
   | { name: 'feedback'; id: string }
 
 // How "deep" each screen is, so moving deeper slides in from the right and going back slides from the left.
-const DEPTH: Record<Route['name'], number> = { home: 0, speeches: 0, words: 0, new: 1, speech: 1, prepare: 2, script: 2, rehearse: 3, feedback: 4 }
+const DEPTH: Record<Route['name'], number> = { home: 0, speeches: 0, words: 0, new: 1, speech: 1, daily: 1, word: 1, prepare: 2, script: 2, rehearse: 3, feedback: 4 }
 const routeKey = (r: Route) => r.name + ('id' in r ? '/' + r.id : '')
 
 function parseRoute(): Route {
   const [name, id] = window.location.hash.replace(/^#\/?/, '').split('/')
-  if (name === 'speeches' || name === 'words' || name === 'new') return { name }
+  if (name === 'speeches' || name === 'words' || name === 'new' || name === 'daily') return { name }
+  if (name === 'word' && id) return { name, id: decodeURIComponent(id) }
   if ((name === 'speech' || name === 'prepare' || name === 'script' || name === 'rehearse' || name === 'feedback') && id) return { name, id }
   return { name: 'home' }
 }
@@ -103,15 +109,9 @@ export default function App() {
       <div key={routeKey(route)} className={'page ' + dir}>
       {route.name === 'home' && <Home server={server} canInstall={!!installEvent} onInstall={install} version={APP_VERSION} />}
       {route.name === 'speeches' && <Speeches />}
-      {route.name === 'words' && (
-        <main className="screen">
-          <h1>My Words</h1>
-          <div className="empty">
-            <DemixiMark size={56} />
-            <p>Words worth practising will collect here from your rehearsals. This arrives in a coming update.</p>
-          </div>
-        </main>
-      )}
+      {route.name === 'words' && <Words />}
+      {route.name === 'word' && <WordCard key={route.id} word={route.id} />}
+      {route.name === 'daily' && <Daily />}
       {route.name === 'new' && <NewSpeech />}
       {route.name === 'speech' && <SpeechDetail key={route.id} id={route.id} />}
       {route.name === 'prepare' && <Prepare key={route.id} id={route.id} />}

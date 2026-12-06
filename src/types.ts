@@ -61,3 +61,40 @@ export type Rehearsal = {
   error?: string
   disputed: string[] // titles of fixes she marked "I said it right"
 }
+
+export type WordInfo = {
+  pronounce: string // e.g. ih-PIT-uh-mee
+  beats: number
+  tip: string
+  example: string
+  meaning: string
+  simpler?: string
+}
+
+export type WordStatus = 'practising' | 'ready' | 'mastered'
+
+export type WordEntry = {
+  word: string // lowercase, the key
+  status: WordStatus
+  said?: string // how she said it, e.g. EP-i-tome
+  correct?: string
+  info?: WordInfo
+  goodTries: number // good tries in practice; 3 makes it "ready"
+  speechId?: string
+  rehearsalId?: string
+  timeSec?: number
+  addedAt: number
+  lastPractisedAt?: number
+  masteredAt?: number
+}
+
+export type WordCheck = { heardAs: string; verdict: 'right' | 'not-yet' | 'unclear'; tip: string }
+
+export type TalkResult = {
+  heard: string
+  fillerCount: number
+  pace: 'too fast' | 'good' | 'too slow'
+  wentWell: string
+  nextTime: string
+  spoken: string
+}
