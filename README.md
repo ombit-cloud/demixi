@@ -11,8 +11,8 @@ It's an installable web app (PWA): it opens from her Android home screen like an
 1. **Foundation** (0.1): the app shell, installable on Android, plus a server check.
 2. **Core loop** (0.2): paste a speech, rehearse it, get Demixi's spoken feedback.
 3. **Preparation** (0.3): "make it sound like you" and the performance script; feedback listens twice and only counts mistakes both listens agree on.
-4. **My Words** and the **daily five minutes** (this version, 0.4): words collected from rehearsals and preparation, a word card with an instant "try it" check, and a short daily session (words, a line from her speech, a one-minute on-the-spot talk).
-5. **After-event check-in** and polish.
+4. **My Words** and the **daily five minutes** (0.4): words collected from rehearsals and preparation, a word card with an instant "try it" check, and a short daily session (words, a line from her speech, a one-minute on-the-spot talk).
+5. **After-event check-in** and polish (this version, 1.0): "How did it go?" with a confidence rating, Demixi's reply and one takeaway; first-vs-latest rehearsal; Settings with vibration, backup and restore.
 
 ## How it's put together
 

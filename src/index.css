@@ -264,3 +264,23 @@ html, body { overflow-x: hidden; }
 .progress span.now { background: var(--indigo); }
 .btn-recording { background: #b42318; color: #fff; }
 .inline-wait { display: flex; align-items: center; gap: 10px; justify-content: center; min-height: 60px; font-size: 16px; color: var(--ink-soft); }
+
+/* ---------- Stage 5: check-in, settings ---------- */
+.brand .gear { margin-left: auto; }
+.scale { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.scale button { min-height: 52px; border-radius: 16px; border: 1.5px solid var(--field-line); background: #fff; color: var(--ink); font-size: 18px; font-weight: 800; }
+.scale button.on { background: var(--indigo); border-color: var(--indigo); color: #fff; }
+.scale-labels { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+.small-mic { width: 56px; height: 56px; flex: none; }
+.confidence-big { font-size: 34px; font-weight: 800; color: var(--indigo); }
+.then-now { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.then-now > div { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.pill-teal { align-self: flex-start; background: var(--teal-soft); color: var(--teal); }
+.setting-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.switch { width: 56px; height: 32px; flex: none; border-radius: 16px; border: 0; background: #cfcce4; position: relative; padding: 0; }
+.switch span { position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 12px; background: #fff; transition: transform 0.2s ease; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2); }
+.switch.on { background: var(--indigo); }
+.switch.on span { transform: translateX(24px); }
+.check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; }
+.check input { width: 22px; height: 22px; accent-color: var(--indigo); }
+.note { margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--indigo-soft); color: var(--ink); font-size: 14px; line-height: 1.5; }

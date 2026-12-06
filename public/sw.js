@@ -2,7 +2,7 @@
 // Keeps the app shell available so Demixi opens quickly, even on a weak connection.
 // Server calls (/api/...) always go to the network: feedback must be fresh.
 
-const CACHE = 'demixi-v6';
+const CACHE = 'demixi-v7';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {
