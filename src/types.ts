@@ -10,6 +10,15 @@ export type Speech = {
   script?: string // performance script with marks: / // *stress* ^up ^down [slow]...[/slow]
   watchWords?: string[] // words she chose to practise (feeds My Words in stage 4)
   prepared?: 'done' | 'skipped'
+  checkIn?: CheckIn
+}
+
+export type CheckIn = {
+  confidence: number // 1 very nervous … 5 very confident
+  note?: string // what she said or typed about it
+  reply?: string // Demixi's answer
+  takeaway?: string // one thing to carry into the next speech
+  at: number
 }
 
 export type SuggestionKind = 'easier' | 'breath' | 'word'
@@ -98,3 +107,5 @@ export type TalkResult = {
   nextTime: string
   spoken: string
 }
+
+export type Reflection = { heard: string; reply: string; takeaway: string }

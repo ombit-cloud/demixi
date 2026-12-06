@@ -26,6 +26,7 @@ export default function Speeches() {
         <a key={s.id} className="card card-link" href={`#/speech/${s.id}`}>
           <span className="card-title">{s.title}</span>
           <span className="meta">{[niceDate(s.date), `${s.minutes} min`, s.audience].filter(Boolean).join(' · ')}</span>
+          {s.checkIn && <span className="pill pill-teal">Done · felt {s.checkIn.confidence}/5</span>}
         </a>
       ))}
     </main>

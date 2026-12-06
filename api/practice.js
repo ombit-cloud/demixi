@@ -2,6 +2,7 @@
 //   mode "word-info":  everything for a My Words card (how to say it, a tip, an example)
 //   mode "word-check": listens to her saying one word and says whether it was right
 //   mode "talk":       short feedback on a 60-second on-the-spot talk
+//   mode "reflect":    Demixi's reply after the real event, with one thing to carry forward
 import { askJson, clip, readBody, sendError } from './_gemini.js'
 
 const PERSONA = `You are Demixi, a personal speech coach for an experienced English teacher in India. Her first language is English and her Indian English accent is correct: never push a British or American sound, never flag accent features (retroflex t/d, syllable-timed rhythm, v/w closeness, unaspirated p/t/k, Indian English vowels). Friendly mentor: warm, honest, brief.`
@@ -60,6 +61,18 @@ She just spoke on the spot, with no script, for about a minute, on the prompt gi
   },
 }
 
+const REFLECT = {
+  system: `${PERSONA}
+She has just given a real speech on stage and is telling you how it went. She rated her confidence from 1 (very nervous) to 5 (very confident). She may have spoken (audio attached) or typed a note, or said nothing.
+"heard": what she said, transcribed (empty if no audio). "reply": what you say to her aloud: 2 or 3 short, warm, honest sentences under 60 words that respond to what she actually said and acknowledge the work she put in. No generic praise, no symbols. If she felt nervous, be kind and practical, never dismissive. "takeaway": the single most useful thing to carry into her next speech, one short sentence, grounded in what she said or in her preparation.`,
+  schema: {
+    type: 'OBJECT',
+    properties: { heard: { type: 'STRING' }, reply: { type: 'STRING' }, takeaway: { type: 'STRING' } },
+    required: ['heard', 'reply', 'takeaway'],
+    propertyOrdering: ['heard', 'reply', 'takeaway'],
+  },
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store')
   if (req.method !== 'POST') return res.status(405).json({ error: 'Use POST.' })
@@ -89,6 +102,19 @@ export default async function handler(req, res) {
       ]
       const { data } = await askJson({ system: TALK.system, parts, schema: TALK.schema, temperature: 0.3 })
       return res.status(200).json({ talk: data })
+    }
+    if (b.mode === 'reflect') {
+      const facts = [
+        `Speech: ${clip(b.title, 200)}`,
+        `Her confidence on stage: ${Math.max(1, Math.min(5, Number(b.confidence) || 3))} out of 5`,
+        `Rehearsals she did: ${Number(b.rehearsals) || 0}`,
+        `Words she fixed while preparing: ${clip(b.fixedWords, 300) || 'none recorded'}`,
+        `The main things Demixi flagged in her last rehearsal: ${clip(b.lastIssues, 400) || 'none'}`,
+        `What she typed (may be empty): ${clip(b.note, 1500)}`,
+      ].join('\n')
+      const parts = b.audioBase64 ? [{ inlineData: { mimeType: 'audio/mp3', data: b.audioBase64 } }, { text: facts }] : [{ text: facts }]
+      const { data } = await askJson({ system: REFLECT.system, parts, schema: REFLECT.schema, temperature: 0.5 })
+      return res.status(200).json({ reflection: data })
     }
     return res.status(400).json({ error: 'Unknown practice mode.' })
   } catch (e) {

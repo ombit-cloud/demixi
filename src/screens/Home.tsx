@@ -1,18 +1,24 @@
 import { useEffect, useState } from 'react'
-import { CheckIcon, DemixiMark, MicIcon, PlusIcon, SoundButton } from '../components'
+import { CheckIcon, DemixiMark, GearIcon, MicIcon, PlusIcon, SoundButton } from '../components'
 import { listRehearsals, listSpeeches } from '../lib/db'
 import { isActive, say, stopAll, toggle, usePlayer } from '../lib/player'
 import { daysUntil, niceDate, today } from '../lib/dates'
 import { getSetting } from '../lib/db'
 import { wordCounts } from '../lib/words'
-import { hapticsOn, setHaptics } from '../lib/haptics'
 import type { Rehearsal, Speech } from '../types'
 
 export type ServerState = 'checking' | 'ok' | 'no-key' | 'unreachable'
 
+// The speech she's working towards: the soonest upcoming one, else her latest unfinished one.
 function pickNext(speeches: Speech[]): Speech | undefined {
-  const upcoming = speeches.filter((s) => s.date && s.date >= today()).sort((a, b) => a.date.localeCompare(b.date))
-  return upcoming[0] ?? speeches[0]
+  const open = speeches.filter((s) => !s.checkIn)
+  const upcoming = open.filter((s) => s.date && s.date >= today()).sort((a, b) => a.date.localeCompare(b.date))
+  return upcoming[0] ?? open.find((s) => !s.date)
+}
+
+// A speech whose day has come and that she hasn't told Demixi about yet.
+function pickCheckIn(speeches: Speech[]): Speech | undefined {
+  return speeches.filter((s) => !s.checkIn && s.date && s.date <= today()).sort((a, b) => b.date.localeCompare(a.date))[0]
 }
 
 export default function Home({
@@ -29,9 +35,11 @@ export default function Home({
   const [next, setNext] = useState<Speech | null | undefined>(undefined)
   const [rehearsals, setRehearsals] = useState<Rehearsal[]>([])
   const player = usePlayer()
-  const [buzzOn, setBuzzOn] = useState(hapticsOn())
   const [counts, setCounts] = useState({ practising: 0, mastered: 0 })
   const [dailyDone, setDailyDone] = useState(false)
+  const [checkIn, setCheckIn] = useState<Speech | undefined>()
+  const [lastTakeaway, setLastTakeaway] = useState('')
+  const [hasSpeeches, setHasSpeeches] = useState(false)
 
   useEffect(() => () => stopAll(), [])
 
@@ -39,13 +47,17 @@ export default function Home({
     wordCounts().then(setCounts)
     getSetting<string>('dailyDone').then((d) => setDailyDone(d === today()))
     listSpeeches().then(async (all) => {
+      setCheckIn(pickCheckIn(all))
+      setHasSpeeches(all.length > 0)
+      const lastDone = all.filter((s) => s.checkIn?.takeaway).sort((a, b) => (b.checkIn!.at ?? 0) - (a.checkIn!.at ?? 0))[0]
+      setLastTakeaway(lastDone?.checkIn?.takeaway ?? '')
       const n = pickNext(all) ?? null
       setNext(n)
       if (n) setRehearsals(await listRehearsals(n.id))
     })
   }, [])
 
-  const message = buildMessage(next, rehearsals)
+  const message = buildMessage(next, rehearsals, lastTakeaway, hasSpeeches)
   const statusText = {
     checking: 'Checking server…',
     ok: 'Server connected',
@@ -58,8 +70,20 @@ export default function Home({
       <div className="brand">
         <DemixiMark size={32} />
         Demixi
+        <a href="#/settings" className="round-btn gear" aria-label="Settings">
+          <GearIcon />
+        </a>
       </div>
-      <h1>{next ? 'Ready when you are.' : "Hello. I'm Demixi."}</h1>
+      {checkIn && (
+        <a className="card card-marigold card-link checkin-prompt" href={`#/checkin/${checkIn.id}`}>
+          <span className="label" style={{ color: 'var(--marigold-ink)' }}>
+            AFTER THE EVENT
+          </span>
+          <span className="card-title">How did “{checkIn.title}” go?</span>
+          <span className="go">Tell Demixi</span>
+        </a>
+      )}
+      <h1>{next || hasSpeeches ? 'Ready when you are.' : "Hello. I'm Demixi."}</h1>
 
       <section className="card card-indigo" aria-label="Message from Demixi">
         <p className="card-text">{message}</p>
@@ -103,9 +127,9 @@ export default function Home({
       ) : (
         <section className="card">
           <span className="label">NEXT ON STAGE</span>
-          <span className="card-title">No speech yet</span>
+          <span className="card-title">{hasSpeeches ? 'Nothing coming up' : 'No speech yet'}</span>
           <a className="btn btn-primary" href="#/new">
-            <PlusIcon /> Add your first speech
+            <PlusIcon /> {hasSpeeches ? 'Add your next speech' : 'Add your first speech'}
           </a>
         </section>
       )}
@@ -137,17 +161,6 @@ export default function Home({
         </a>
       )}
 
-      <button
-        className="link-center"
-        aria-pressed={buzzOn}
-        onClick={() => {
-          setHaptics(!buzzOn)
-          setBuzzOn(!buzzOn)
-        }}
-      >
-        Vibration: {buzzOn ? 'On' : 'Off'}
-      </button>
-
       <p className="status" role="status">
         <span className={'dot ' + (server === 'ok' ? 'ok' : server === 'checking' ? '' : 'bad')} />
         Version {version} · {statusText}
@@ -156,7 +169,9 @@ export default function Home({
   )
 }
 
-function buildMessage(next: Speech | null | undefined, rehearsals: Rehearsal[]) {
+function buildMessage(next: Speech | null | undefined, rehearsals: Rehearsal[], takeaway: string, hasSpeeches: boolean) {
+  if (!next && takeaway) return `From your last speech, remember this: ${takeaway} Add your next speech whenever you're ready.`
+  if (!next && hasSpeeches) return "Whenever your next speech comes up, add it here and we'll prepare it together. Your daily five minutes keeps you sharp in between."
   if (!next) {
     return "I'll help you prepare your speeches, rehearse them out loud, and tell you honestly what to fix. Let's start by adding your next speech."
   }

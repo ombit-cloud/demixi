@@ -86,3 +86,5 @@ export const listWords = () => run<WordEntry[]>('words', 'readonly', (st) => st.
 // Small settings (e.g. the day the daily practice was last finished)
 export const getSetting = <T,>(key: string) => run<T | undefined>('settings', 'readonly', (st) => st.get(key))
 export const setSetting = (key: string, value: unknown) => run('settings', 'readwrite', (st) => st.put(value, key))
+
+export const listAllRehearsals = () => run<Rehearsal[]>('rehearsals', 'readonly', (st) => st.getAll())

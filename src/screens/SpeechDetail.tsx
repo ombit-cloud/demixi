@@ -5,6 +5,8 @@ import { deleteSpeech, getSpeech, listRehearsals } from '../lib/db'
 import type { Rehearsal, Speech } from '../types'
 import { niceDate } from '../lib/dates'
 import MarkedScript from '../MarkedScript'
+import ThenAndNow from '../ThenAndNow'
+import { today } from '../lib/dates'
 
 export default function SpeechDetail({ id }: { id: string }) {
   const [speech, setSpeech] = useState<Speech | null | undefined>(undefined)
@@ -36,6 +38,22 @@ export default function SpeechDetail({ id }: { id: string }) {
       <a className="btn btn-primary" href={`#/rehearse/${speech.id}`}>
         <MicIcon /> {rehearsals.length ? 'Rehearse again' : 'Start first rehearsal'}
       </a>
+
+      {speech.checkIn ? (
+        <a className="card card-teal card-link" href={`#/checkin/${speech.id}`}>
+          <span className="card-title">How it went: {speech.checkIn.confidence} / 5</span>
+          {speech.checkIn.takeaway && <p className="small">Next time: {speech.checkIn.takeaway}</p>}
+        </a>
+      ) : (
+        (!speech.date || speech.date <= today()) &&
+        rehearsals.length > 0 && (
+          <a className="btn btn-outline" href={`#/checkin/${speech.id}`}>
+            Done the speech? Tell Demixi how it went
+          </a>
+        )
+      )}
+
+      <ThenAndNow rehearsals={rehearsals} />
 
       {rehearsals.length > 0 && (
         <section className="card">
